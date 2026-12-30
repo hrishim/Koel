@@ -1,0 +1,33 @@
+[Unit]
+Description=Koel TTS Server
+After=network.target
+
+[Service]
+Type=simple
+User=koel
+Group=koel
+WorkingDirectory=/opt/koel
+
+ExecStart=/opt/koel/.venv/bin/uvicorn koel.api.main:app \
+    --host $KOEL_HOST \
+    --port $KOEL_PORT
+
+Restart=on-failure
+RestartSec=10
+
+# Environment — override any of these in /etc/koel.env
+Environment=KOEL_MODELS_DIR=/opt/koel/models
+Environment=KOEL_HOST=0.0.0.0
+Environment=KOEL_PORT=8880
+EnvironmentFile=-/etc/koel.env
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=koel
+
+# Security — run as unprivileged user, no new privileges
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

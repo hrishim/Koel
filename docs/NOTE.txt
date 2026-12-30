@@ -1,0 +1,2 @@
+The files in this directory are raw development notes and internal implementation references.
+They are not intended for end users. For user-facing documentation see README.md in the project root.

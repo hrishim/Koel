@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "koel"
+version = "0.1.0"
+description = "Local multi-model TTS server"
+requires-python = ">=3.11"
+
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic-settings",
+    "httpx",
+    "click",
+    "numpy",
+    "pydub",
+    "soundfile",
+    "huggingface_hub",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+parler = ["transformers==4.57.3", "torch"]   # parler-tts lives in the sidecar venv (scripts/setup_parler_venv.sh)
+veena  = ["transformers==4.57.3", "torch", "snac", "bitsandbytes", "accelerate"]
+qwen   = ["qwen-tts", "transformers==4.57.3", "torch"]
+chatterbox = []   # chatterbox-tts lives in the sidecar venv (scripts/setup_chatterbox_venv.sh)
+f5tts  = ["f5-tts"]
+all    = ["koel[parler,veena,qwen,f5tts]"]
+
+[project.scripts]
+koel = "cli.koel:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["koel*", "cli*"]

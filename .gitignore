@@ -1,0 +1,24 @@
+*.swp
+*.swo
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.env
+
+# Local only: never publish
+/AudioSamples/
+/models/
+/test_output/
+/notes.txt
+/resume.txt
+/nohup.out
+/script_*.txt
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.m4a
+*.safetensors
+*.gguf
+.claude/
