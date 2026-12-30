@@ -644,7 +644,9 @@ Texts up to 4000 characters are accepted. Koel splits them into chunks of up to 
 
 **Weights**
 
-The fine-tuned checkpoint is expected at `models/f5-tts/indian_english_multi/`. The vocab file is shared with the base `f5-tts` model at `models/f5-tts/F5TTS_v1_Base/vocab.txt` — no separate download is needed if `f5-tts` weights are already present.
+Download them with `koel pull f5-tts-indic-en` (1.35 GB, from [hrishim/f5-tts-indic-en](https://huggingface.co/hrishim/f5-tts-indic-en)). They were fine-tuned on the IndicTTS database from IIT Madras. The base `f5-tts` weights are not needed.
+
+To use your own F5-TTS v1 fine-tune instead, put it in `models/f5-tts-indic-en/` as `model_<steps>.safetensors` with its `vocab.txt`, and remove `model_80000.safetensors`.
 
 [Back to Table of Contents](#table-of-contents)
 

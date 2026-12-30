@@ -2,8 +2,7 @@
 F5-TTS Indian English backend — fine-tuned weights for Indian English accent.
 
 Same architecture and interface as f5-tts (zero-shot voice cloning, multi-style
-support, all inference options). Weights are the fine-tuned checkpoint at
-models/f5-tts/indian_english_multi/; vocab is shared with the base model.
+support, all inference options). Weights: huggingface.co/hrishim/f5-tts-indic-en
 """
 
 from pathlib import Path
@@ -12,6 +11,8 @@ from typing import Any
 from koel.backends.base import ModelInfo
 from koel.backends.f5tts import F5TTSBackend
 from koel.backends import registry
+
+RELEASED_CHECKPOINT = "model_80000.safetensors"
 
 
 class F5TTSIndicEnBackend(F5TTSBackend):
@@ -22,8 +23,7 @@ class F5TTSIndicEnBackend(F5TTSBackend):
     multi-style synthesis via voices dict, and all inference options (nfe_step,
     cfg_strength, speed, seed, remove_silence, sway_sampling_coef, target_rms).
 
-    Weights live at models/f5-tts/indian_english_multi/; vocab is shared with
-    the base F5-TTS model at models/f5-tts/F5TTS_v1_Base/vocab.txt.
+    Weights and vocab live at models/f5-tts-indic-en/.
     """
 
     def load(self, model_dir: str) -> None:
@@ -33,24 +33,30 @@ class F5TTSIndicEnBackend(F5TTSBackend):
         device = "cuda" if torch.cuda.is_available() else "cpu"
         print(f"[f5-tts-indic-en] Loading model on {device}")
 
-        # Weights live alongside the base f5-tts model, not in model_dir itself
-        models_dir = Path(model_dir).parent
-        indic_dir = models_dir / "f5-tts" / "indian_english_multi"
-
-        ckpt_candidates = sorted(
-            indic_dir.glob("model_*.safetensors"),
-            key=lambda p: int(p.stem.split("_")[1]),
-        )
-        if not ckpt_candidates:
-            raise RuntimeError(
-                f"No .safetensors checkpoint found in {indic_dir}. "
-                "Expected fine-tuned weights at models/f5-tts/indian_english_multi/."
+        # koel pull saves to model_dir; older installs keep the weights beside f5-tts
+        own_dir = Path(model_dir)
+        base_dir = own_dir.parent / "f5-tts"
+        candidates = []
+        for weights_dir in (own_dir, base_dir / "indian_english_multi"):
+            candidates = sorted(
+                weights_dir.glob("model_*.safetensors"),
+                key=lambda p: int(p.stem.split("_")[1]),
             )
-        ckpt_file = str(ckpt_candidates[-1])
+            if candidates:
+                break
+        if not candidates:
+            raise RuntimeError(
+                f"No model_*.safetensors checkpoint found in {own_dir}. "
+                "Download the weights with: koel pull f5-tts-indic-en"
+            )
+        # Prefer the released checkpoint; otherwise use the one with the most steps
+        ckpt_file = str(next((c for c in candidates if c.name == RELEASED_CHECKPOINT), candidates[-1]))
 
-        # Vocab is shared with the base model — fine-tuning does not change it
-        vocab_path = models_dir / "f5-tts" / "F5TTS_v1_Base" / "vocab.txt"
-        vocab_file = str(vocab_path) if vocab_path.exists() else ""
+        # Fine-tuning does not change the vocab, so the base model copy also works
+        vocab_file = next(
+            (str(v) for v in (own_dir / "vocab.txt", base_dir / "F5TTS_v1_Base" / "vocab.txt") if v.exists()),
+            "",
+        )
 
         print(f"[f5-tts-indic-en] Checkpoint: {ckpt_file}")
         print(f"[f5-tts-indic-en] Vocab: {vocab_file or '(using package default)'}")

@@ -171,6 +171,10 @@ _HF_REPOS: dict[str, dict] = {
         "repo_id": "SWivid/F5-TTS",
         "allow_patterns": ["F5TTS_v1_Base/*"],
     },
+    "f5-tts-indic-en": {
+        "repo_id": "hrishim/f5-tts-indic-en",
+        "allow_patterns": ["model_80000.safetensors", "vocab.txt"],
+    },
 }
 
 
@@ -182,7 +186,8 @@ def pull(model, models_dir):
     """Download MODEL weights from HuggingFace.
 
     MODEL must be one of: indic-parler, veena, qwen3-tts, chatterbox-turbo,
-    chatterbox, chatterbox-multilingual, f5-tts
+    chatterbox, chatterbox-multilingual, f5-tts,
+    f5-tts-indic-en
     """
     from pathlib import Path
     from huggingface_hub import snapshot_download
