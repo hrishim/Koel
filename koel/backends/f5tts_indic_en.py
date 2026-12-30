@@ -12,8 +12,6 @@ from koel.backends.base import ModelInfo
 from koel.backends.f5tts import F5TTSBackend
 from koel.backends import registry
 
-RELEASED_CHECKPOINT = "model_80000.safetensors"
-
 
 class F5TTSIndicEnBackend(F5TTSBackend):
     """
@@ -23,15 +21,20 @@ class F5TTSIndicEnBackend(F5TTSBackend):
     multi-style synthesis via voices dict, and all inference options (nfe_step,
     cfg_strength, speed, seed, remove_silence, sway_sampling_coef, target_rms).
 
-    Weights and vocab live at models/f5-tts-indic-en/.
+    Weights and vocab live at models/<model name>/.
     """
+
+    def __init__(self, name: str, released_checkpoint: str) -> None:
+        super().__init__()
+        self._name = name
+        self._released_checkpoint = released_checkpoint
 
     def load(self, model_dir: str) -> None:
         import torch
         from f5_tts.api import F5TTS
 
         device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"[f5-tts-indic-en] Loading model on {device}")
+        print(f"[{self._name}] Loading model on {device}")
 
         # koel pull saves to model_dir; older installs keep the weights beside f5-tts
         own_dir = Path(model_dir)
@@ -47,10 +50,10 @@ class F5TTSIndicEnBackend(F5TTSBackend):
         if not candidates:
             raise RuntimeError(
                 f"No model_*.safetensors checkpoint found in {own_dir}. "
-                "Download the weights with: koel pull f5-tts-indic-en"
+                f"Download the weights with: koel pull {self._name}"
             )
         # Prefer the released checkpoint; otherwise use the one with the most steps
-        ckpt_file = str(next((c for c in candidates if c.name == RELEASED_CHECKPOINT), candidates[-1]))
+        ckpt_file = str(next((c for c in candidates if c.name == self._released_checkpoint), candidates[-1]))
 
         # Fine-tuning does not change the vocab, so the base model copy also works
         vocab_file = next(
@@ -58,8 +61,8 @@ class F5TTSIndicEnBackend(F5TTSBackend):
             "",
         )
 
-        print(f"[f5-tts-indic-en] Checkpoint: {ckpt_file}")
-        print(f"[f5-tts-indic-en] Vocab: {vocab_file or '(using package default)'}")
+        print(f"[{self._name}] Checkpoint: {ckpt_file}")
+        print(f"[{self._name}] Vocab: {vocab_file or '(using package default)'}")
 
         self._model = F5TTS(
             model="F5TTS_v1_Base",
@@ -69,12 +72,12 @@ class F5TTSIndicEnBackend(F5TTSBackend):
         )
 
         self._loaded = True
-        print("[f5-tts-indic-en] Loaded. Sample rate: 24000Hz")
+        print(f"[{self._name}] Loaded. Sample rate: 24000Hz")
 
     def get_info(self) -> ModelInfo:
         base = super().get_info()
         return ModelInfo(
-            name="f5-tts-indic-en",
+            name=self._name,
             loaded=self._loaded,
             languages=["en"],
             speakers=None,
@@ -88,4 +91,8 @@ class F5TTSIndicEnBackend(F5TTSBackend):
         )
 
 
-registry.register("f5-tts-indic-en", F5TTSIndicEnBackend())
+for _name, _checkpoint in (
+    ("f5-tts-indic-en", "model_80000.safetensors"),
+    ("f5-tts-indic-en-137k", "model_137200.safetensors"),
+):
+    registry.register(_name, F5TTSIndicEnBackend(_name, _checkpoint))

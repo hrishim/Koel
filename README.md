@@ -646,6 +646,8 @@ Texts up to 4000 characters are accepted. Koel splits them into chunks of up to 
 
 Download them with `koel pull f5-tts-indic-en` (1.35 GB, from [hrishim/f5-tts-indic-en](https://huggingface.co/hrishim/f5-tts-indic-en)). They were fine-tuned on the IndicTTS database from IIT Madras. The base `f5-tts` weights are not needed.
 
+A second version from the end of training is available as the model `f5-tts-indic-en-137k` (`koel pull f5-tts-indic-en-137k`). It takes the same options. `f5-tts-indic-en` is recommended: in a small test it kept closer to the text.
+
 To use your own F5-TTS v1 fine-tune instead, put it in `models/f5-tts-indic-en/` as `model_<steps>.safetensors` with its `vocab.txt`, and remove `model_80000.safetensors`.
 
 [Back to Table of Contents](#table-of-contents)
@@ -766,7 +768,7 @@ curl -X POST http://localhost:8880/models/veena/unload
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `model` | string | Yes | Model name: `indic-parler`, `veena`, `qwen3-tts`, `chatterbox-turbo`, `chatterbox`, `chatterbox-multilingual`, `f5-tts`, `f5-tts-indic-en`, or `drama3` |
+| `model` | string | Yes | Model name: `indic-parler`, `veena`, `qwen3-tts`, `chatterbox-turbo`, `chatterbox`, `chatterbox-multilingual`, `f5-tts`, `f5-tts-indic-en`, `f5-tts-indic-en-137k`, or `drama3` |
 | `text` | string | Yes | Text to synthesize |
 | `speaker` | string | No | Speaker name. Used by `indic-parler`, `veena`, and `qwen3-tts`. Not applicable to Chatterbox models (use `options.audio_prompt` for voice cloning) |
 | `language` | string | No | ISO language code. Used by `qwen3-tts` and `chatterbox-multilingual`. Ignored by other models |
