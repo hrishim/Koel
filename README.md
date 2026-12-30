@@ -136,7 +136,7 @@ Follow the [Quick Start](#quick-start). Steps 5 and 6 need some explanation:
 
 The setup script installs Koel in `/opt/koel`, creates a `koel` user, installs a service that starts at boot, and downloads Indic Parler, Veena, Qwen3-TTS, Chatterbox Turbo and F5-TTS. It needs Python 3.12 and `rsync`.
 
-It downloads Indic Parler first and stops if it can't, so accept the terms on the [model page](https://huggingface.co/ai4bharat/indic-parler-tts) and pass a Hugging Face read token:
+To include Indic Parler, accept the terms on its [model page](https://huggingface.co/ai4bharat/indic-parler-tts) and pass a Hugging Face read token as below. Without one, the script skips it and installs the rest.
 
 ```bash
 sudo apt install rsync

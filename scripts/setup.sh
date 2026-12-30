@@ -108,9 +108,6 @@ info "Downloading model weights to $MODELS_DIR (this will take a while)..."
 
 KOEL_BIN="$INSTALL_DIR/.venv/bin/koel"
 
-info "Downloading indic-parler..."
-KOEL_MODELS_DIR="$MODELS_DIR" "$KOEL_BIN" pull indic-parler
-
 info "Downloading veena..."
 KOEL_MODELS_DIR="$MODELS_DIR" "$KOEL_BIN" pull veena
 
@@ -122,6 +119,13 @@ KOEL_MODELS_DIR="$MODELS_DIR" "$KOEL_BIN" pull chatterbox-turbo
 
 info "Downloading f5-tts..."
 KOEL_MODELS_DIR="$MODELS_DIR" "$KOEL_BIN" pull f5-tts
+
+# Last, and allowed to fail: its owners require a Hugging Face login and accepted terms
+info "Downloading indic-parler..."
+PARLER_SKIPPED=""
+if ! KOEL_MODELS_DIR="$MODELS_DIR" "$KOEL_BIN" pull indic-parler; then
+    PARLER_SKIPPED=1
+fi
 
 chown -R "$KOEL_USER:$KOEL_USER" "$MODELS_DIR"
 
@@ -136,3 +140,10 @@ echo ""
 echo "  2. Check status:"
 echo "       systemctl status koel"
 echo "       journalctl -u koel -f"
+if [[ -n "$PARLER_SKIPPED" ]]; then
+    echo ""
+    warn "Indic Parler was skipped because its download failed."
+    echo "  It covers Tamil, Telugu, Kannada and other Indian languages. To add it, accept"
+    echo "  the terms at https://huggingface.co/ai4bharat/indic-parler-tts and run:"
+    echo "       sudo -u $KOEL_USER env HOME=$INSTALL_DIR HF_TOKEN=hf_your_token KOEL_MODELS_DIR=$MODELS_DIR $KOEL_BIN pull indic-parler"
+fi
