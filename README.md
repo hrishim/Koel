@@ -13,6 +13,7 @@ Koel is a local text-to-speech server that runs on consumer GPU hardware. It ser
 - [Quick Start](#quick-start)
 - [Installation](#installation)
   - [From Source](#from-source)
+  - [As a systemd Service](#as-a-systemd-service)
   - [Network Access and Port](#network-access-and-port)
   - [Test Hardware](#test-hardware)
 - [Models](#models)
@@ -42,12 +43,18 @@ Koel is a local text-to-speech server that runs on consumer GPU hardware. It ser
 
 ## Quick Start
 
-**Prerequisites:** Python 3.12, NVIDIA GPU with CUDA 12.x, `sox` and `ffmpeg` (`sudo apt install sox ffmpeg`).
+**Prerequisites**
+
+- Linux with Python 3.12 (Ubuntu 24.04 has it; Ubuntu 22.04 does not include it by default)
+- An NVIDIA GPU with a driver that supports CUDA 13 (`nvidia-smi` shows the CUDA version)
+- `sudo apt install git python3-venv sox ffmpeg`
+
+**Install**
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/hrishim/koel.git
-cd koel
+git clone https://github.com/hrishim/Koel.git
+cd Koel
 
 # 2. Create and activate a virtual environment
 python3.12 -m venv .venv
@@ -56,48 +63,61 @@ source .venv/bin/activate
 # 3. Install Koel and all dependencies
 pip install -e ".[all]"
 
-# 4. Remove torchcodec — f5-tts pulls it in from PyPI but it is incompatible
-#    with the system FFmpeg. Koel's F5-TTS backend does not need it.
+# 4. Remove torchcodec: f5-tts pulls it in, it is often incompatible with the
+#    system FFmpeg, and Koel does not need it
 pip uninstall torchcodec -y
 
-# 5. Set up sidecar venvs for models with conflicting dependencies
+# 5. Set up the separate environments for Indic Parler and Chatterbox
+#    (skip either one if you don't want those models)
 bash scripts/setup_parler_venv.sh
 bash scripts/setup_chatterbox_venv.sh
-export KOEL_CHATTERBOX_PYTHON=~/.koel/chatterbox_venv/bin/python
 
-# 6. Download model weights (~25 GB, stored at ~/.koel/models)
+# 6. Download the models you want (stored in ~/.koel/models)
+koel pull veena                 # English, Hindi, Hinglish; fixed voices (~7 GB)
+koel pull f5-tts-indic-en       # Indian English; clones a voice (~1.4 GB)
+koel pull chatterbox-turbo      # English; default voice or cloning (~4 GB)
+koel pull qwen3-tts             # fixed voices (~4.5 GB)
+koel pull f5-tts                # the original F5-TTS; clones a voice
+bash scripts/setup_drama3.sh    # Drama 3: English, Hindi, Hinglish; clones a voice (~15 GB)
+
+# 7. Optional: Indic Parler-TTS (~4 GB). Its owners ask you to log in to Hugging Face
+#    and accept the terms at https://huggingface.co/ai4bharat/indic-parler-tts first
+hf auth login
 koel pull indic-parler
-koel pull veena
-koel pull qwen3-tts
-koel pull chatterbox-turbo
-koel pull f5-tts
 
-# 7. Start the server
-KOEL_CHATTERBOX_PYTHON=~/.koel/chatterbox_venv/bin/python \
-  uvicorn koel.api.main:app --host 0.0.0.0 --port 8880
+# 8. Start the server
+uvicorn koel.api.main:app --host 0.0.0.0 --port 8880
+```
 
-# 8. Verify (in another terminal)
+**Try it** (in another terminal)
+
+```bash
 curl http://localhost:8880/health
 # {"status":"ok"}
 
-# 9. Synthesize with a named voice
+# A built-in voice
 curl -s -X POST http://localhost:8880/synthesize \
   -H "Content-Type: application/json" \
-  -d '{"model": "indic-parler", "speaker": "Thoma", "text": "Hello, this is Koel."}' \
+  -d '{"model": "veena", "speaker": "maitri", "text": "Hello, this is Koel."}' \
   --output hello.wav
-
-# 10. Synthesize with voice cloning (Chatterbox Turbo)
-curl -s -X POST http://localhost:8880/synthesize \
-  -H "Content-Type: application/json" \
-  -d "{\"model\": \"chatterbox-turbo\", \"text\": \"Good morning. Today we are tracking a dynamic start to the day.\"}" \
-  --output chatterbox.wav
-
-# 11. Stream a long script
-curl -s -X POST http://localhost:8880/synthesize/stream \
-  -H "Content-Type: application/json" \
-  -d "{\"model\":\"indic-parler\",\"speaker\":\"Thoma\",\"text\":$(cat test_samples/script_long.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'),\"options\":{\"caption\":\"Thoma's voice is authoritative and clear, with a measured pace and the gravitas of a seasoned news anchor. Studio quality recording.\"}}" \
-  --output podcast.mp3 && ffplay -nodisp -autoexit podcast.mp3
 ```
+
+To clone a voice, send a short, clear recording and the exact words spoken in it (run this in the same virtual environment):
+
+```python
+import base64, httpx
+
+clip = base64.b64encode(open("my_voice.wav", "rb").read()).decode()
+r = httpx.post("http://localhost:8880/synthesize", timeout=300, json={
+    "model": "f5-tts-indic-en",   # or "drama3"
+    "text": "Good morning, and welcome to the show.",
+    "options": {"audio_prompt": clip, "ref_text": "The exact words spoken in the clip."},
+})
+r.raise_for_status()
+open("cloned.wav", "wb").write(r.content)
+```
+
+The first request to a model takes longer because the model has to load. Drama 3 needs about 14.5 GB of free GPU memory. For long scripts, use the [async job API](#post-jobs-async).
 
 [Back to Table of Contents](#table-of-contents)
 
@@ -107,55 +127,34 @@ curl -s -X POST http://localhost:8880/synthesize/stream \
 
 ### From Source
 
-For contributors or users who want to modify Koel.
+Follow the [Quick Start](#quick-start). Steps 5 and 6 need some explanation:
 
-**Prerequisites**
+- **Separate environments.** Indic Parler needs `transformers==4.46.1` and Chatterbox needs `transformers==5.2.0`; the main environment uses `4.57.3`. Koel runs each of them in its own process.
+- **Drama 3** runs in a prebuilt [audio.cpp](https://github.com/0xShug0/audio.cpp) server, which `scripts/setup_drama3.sh` installs along with the weights.
 
-- Python 3.12
-- NVIDIA GPU with CUDA 12.x drivers
-- `sox` and `ffmpeg` installed (`sudo apt install sox ffmpeg`)
+### As a systemd Service
 
-**Steps**
+The setup script installs Koel in `/opt/koel`, creates a `koel` user, installs a service that starts at boot, and downloads Indic Parler, Veena, Qwen3-TTS, Chatterbox Turbo and F5-TTS. It needs Python 3.12 and `rsync`.
 
-```bash
-git clone https://github.com/YOUR_USERNAME/koel.git
-cd koel
-
-python3.12 -m venv .venv
-source .venv/bin/activate
-
-pip install -e ".[all]"
-
-# Set up sidecar venvs for models with conflicting dependencies.
-# indic-parler requires transformers==4.46.1; chatterbox-tts requires
-# transformers==5.2.0. Both conflict with the main venv's transformers==4.57.3.
-# Each runs in an isolated subprocess with its own venv.
-bash scripts/setup_parler_venv.sh
-bash scripts/setup_chatterbox_venv.sh
-
-koel pull indic-parler
-koel pull veena
-koel pull qwen3-tts
-koel pull chatterbox-turbo
-
-# Start the server (KOEL_CHATTERBOX_PYTHON tells Koel where the chatterbox venv is)
-KOEL_CHATTERBOX_PYTHON=~/.koel/chatterbox_venv/bin/python \
-  uvicorn koel.api.main:app --host 0.0.0.0 --port 8880
-```
-
-To run as a systemd service (handles sidecar venvs and env vars automatically):
+It downloads Indic Parler first and stops if it can't, so accept the terms on the [model page](https://huggingface.co/ai4bharat/indic-parler-tts) and pass a Hugging Face read token:
 
 ```bash
-sudo bash scripts/setup.sh
-
-# The setup script downloads all models. To add weights later:
-KOEL_MODELS_DIR=/opt/koel/models koel pull chatterbox-turbo
-
+sudo apt install rsync
+sudo HF_TOKEN=hf_your_token bash scripts/setup.sh
 sudo systemctl start koel
 
-# Verify
 curl http://localhost:8880/health
 # {"status":"ok"}
+```
+
+To add models later:
+
+```bash
+sudo -u koel env HOME=/opt/koel KOEL_MODELS_DIR=/opt/koel/models \
+  /opt/koel/.venv/bin/koel pull f5-tts-indic-en
+
+sudo -u koel env HOME=/opt/koel KOEL_MODELS_DIR=/opt/koel/models \
+  bash /opt/koel/scripts/setup_drama3.sh
 ```
 
 **Environment variables**
@@ -200,10 +199,11 @@ There is no authentication on the API. Anyone who can reach the port can use the
 
 | Component | Version |
 |---|---|
-| OS | Ubuntu 22.04 |
+| OS | Ubuntu 24.04 |
 | GPU | NVIDIA RTX 3090 (24 GB VRAM) |
-| CUDA | 12.x |
+| CUDA (driver) | 13.0 |
 | Python | 3.12 |
+| PyTorch | 2.10 |
 
 [Back to Table of Contents](#table-of-contents)
 
@@ -883,7 +883,7 @@ koel speak --model chatterbox-turbo "Good morning. Today's briefing covers three
 koel speak --model veena --speaker maitri "Good morning."
 
 # Download model weights
-koel pull indic-parler
+koel pull f5-tts-indic-en
 koel pull chatterbox-turbo
 
 # Load / unload a model
