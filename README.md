@@ -12,7 +12,6 @@ Koel is a local text-to-speech server that runs on consumer GPU hardware. It ser
 
 - [Quick Start](#quick-start)
 - [Installation](#installation)
-  - [Docker (recommended)](#docker-recommended)
   - [From Source](#from-source)
   - [Network Access and Port](#network-access-and-port)
   - [Test Hardware](#test-hardware)
@@ -43,57 +42,6 @@ Koel is a local text-to-speech server that runs on consumer GPU hardware. It ser
 
 ## Quick Start
 
-Choose one path and follow it start to finish. Docker is recommended for most users.
-
-### Docker (recommended)
-
-**Prerequisites:** Docker with [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html), NVIDIA GPU with CUDA 12.x, Python 3.x with pip.
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/hrishim/koel.git
-cd koel
-
-# 2. Install the Koel CLI
-pip install -e "."
-
-# 3. Download model weights (~25 GB total, stored at ~/.koel/models)
-koel pull indic-parler
-koel pull veena
-koel pull qwen3-tts
-koel pull chatterbox-turbo
-koel pull f5-tts
-
-# 4. Start the server
-docker compose -f docker/docker-compose.yml up -d
-
-# 5. Verify
-curl http://localhost:8880/health
-# {"status":"ok"}
-
-# 6. Synthesize with a named voice
-curl -s -X POST http://localhost:8880/synthesize \
-  -H "Content-Type: application/json" \
-  -d '{"model": "indic-parler", "speaker": "Thoma", "text": "Hello, this is Koel."}' \
-  --output hello.wav
-
-# 7. Synthesize with voice cloning (Chatterbox Turbo)
-curl -s -X POST http://localhost:8880/synthesize \
-  -H "Content-Type: application/json" \
-  -d "{\"model\": \"chatterbox-turbo\", \"text\": \"Good morning. Today we are tracking a dynamic start to the day.\"}" \
-  --output chatterbox.wav
-
-# 8. Stream a long script
-curl -s -X POST http://localhost:8880/synthesize/stream \
-  -H "Content-Type: application/json" \
-  -d "{\"model\":\"indic-parler\",\"speaker\":\"Thoma\",\"text\":$(cat test_samples/script_long.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'),\"options\":{\"caption\":\"Thoma's voice is authoritative and clear, with a measured pace and the gravitas of a seasoned news anchor. Studio quality recording.\"}}" \
-  --output podcast.mp3 && ffplay -nodisp -autoexit podcast.mp3
-```
-
----
-
-### From Source (no Docker)
-
 **Prerequisites:** Python 3.12, NVIDIA GPU with CUDA 12.x, `sox` and `ffmpeg` (`sudo apt install sox ffmpeg`).
 
 ```bash
@@ -112,25 +60,43 @@ pip install -e ".[all]"
 #    with the system FFmpeg. Koel's F5-TTS backend does not need it.
 pip uninstall torchcodec -y
 
-# 6. Set up sidecar venvs for models with conflicting dependencies
+# 5. Set up sidecar venvs for models with conflicting dependencies
 bash scripts/setup_parler_venv.sh
 bash scripts/setup_chatterbox_venv.sh
 export KOEL_CHATTERBOX_PYTHON=~/.koel/chatterbox_venv/bin/python
 
-# 7. Download model weights (~25 GB, stored at ~/.koel/models)
+# 6. Download model weights (~25 GB, stored at ~/.koel/models)
 koel pull indic-parler
 koel pull veena
 koel pull qwen3-tts
 koel pull chatterbox-turbo
 koel pull f5-tts
 
-# 8. Start the server
+# 7. Start the server
 KOEL_CHATTERBOX_PYTHON=~/.koel/chatterbox_venv/bin/python \
   uvicorn koel.api.main:app --host 0.0.0.0 --port 8880
 
-# 9. Verify
+# 8. Verify (in another terminal)
 curl http://localhost:8880/health
 # {"status":"ok"}
+
+# 9. Synthesize with a named voice
+curl -s -X POST http://localhost:8880/synthesize \
+  -H "Content-Type: application/json" \
+  -d '{"model": "indic-parler", "speaker": "Thoma", "text": "Hello, this is Koel."}' \
+  --output hello.wav
+
+# 10. Synthesize with voice cloning (Chatterbox Turbo)
+curl -s -X POST http://localhost:8880/synthesize \
+  -H "Content-Type: application/json" \
+  -d "{\"model\": \"chatterbox-turbo\", \"text\": \"Good morning. Today we are tracking a dynamic start to the day.\"}" \
+  --output chatterbox.wav
+
+# 11. Stream a long script
+curl -s -X POST http://localhost:8880/synthesize/stream \
+  -H "Content-Type: application/json" \
+  -d "{\"model\":\"indic-parler\",\"speaker\":\"Thoma\",\"text\":$(cat test_samples/script_long.txt | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))'),\"options\":{\"caption\":\"Thoma's voice is authoritative and clear, with a measured pace and the gravitas of a seasoned news anchor. Studio quality recording.\"}}" \
+  --output podcast.mp3 && ffplay -nodisp -autoexit podcast.mp3
 ```
 
 [Back to Table of Contents](#table-of-contents)
@@ -138,46 +104,6 @@ curl http://localhost:8880/health
 ---
 
 ## Installation
-
-### Docker (recommended)
-
-**Prerequisites**
-
-- Docker with the [nvidia-container-toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html) installed
-- An NVIDIA GPU with CUDA 12.x
-
-**Steps**
-
-```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/koel.git
-cd koel
-
-# Install the CLI into your local Python environment
-pip install -e "."
-
-# Download model weights
-koel pull indic-parler
-koel pull veena
-koel pull qwen3-tts
-koel pull chatterbox-turbo
-koel pull f5-tts
-
-# Start the server
-docker compose -f docker/docker-compose.yml up -d
-
-# Verify
-curl http://localhost:8880/health
-# {"status":"ok"}
-```
-
-By default, model weights are read from `~/.koel/models`. To use a different location:
-
-```bash
-KOEL_MODELS_DIR=/path/to/models docker compose -f docker/docker-compose.yml up -d
-```
-
----
 
 ### From Source
 
@@ -255,9 +181,6 @@ To change the port, set `KOEL_PORT` before starting:
 ```bash
 # systemd: add to /etc/koel.env
 KOEL_PORT=9000
-
-# Docker
-KOEL_PORT=9000 docker compose -f docker/docker-compose.yml up -d
 
 # Direct uvicorn
 KOEL_PORT=9000 uvicorn koel.api.main:app --host 0.0.0.0 --port 9000

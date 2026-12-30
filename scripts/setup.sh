@@ -35,8 +35,7 @@ apt-get install -y \
     python3-pip \
     sox \
     ffmpeg \
-    git \
-    nvidia-container-toolkit
+    git
 
 # ── 3. Create koel system user ────────────────────────────────────────────────
 if ! id "$KOEL_USER" &>/dev/null; then

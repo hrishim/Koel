@@ -6,10 +6,7 @@
 |---|---|---|
 | Language | Python 3.11+ | Required by all target TTS models |
 | API framework | FastAPI | Async, fast, auto-generates OpenAPI docs |
-| Container | Docker + nvidia-container-toolkit | GPU passthrough, dependency isolation |
-| Service manager | systemd (managing Docker) | Auto-restart, boot start, journalctl logs |
-| Distribution | GitHub Container Registry (ghcr.io) | Free, tied to repo, no separate account |
-| CI/CD | GitHub Actions | Build and push image on release tags |
+| Service manager | systemd | Auto-restart, boot start, journalctl logs |
 | Audio processing | pydub / soundfile | WAV assembly, MP3 encoding, pause insertion |
 | HTTP client (CLI) | httpx | Sync client for CLI requests to the server |
 
@@ -34,17 +31,11 @@ koel/
 │   └── config.py              # Settings (env vars, paths, defaults)
 ├── cli/
 │   └── koel.py                # CLI (click), thin HTTP client
-├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml
 ├── scripts/
 │   ├── setup.sh               # Host bootstrapper
 │   └── download_models.sh     # Weight downloader
 ├── systemd/
 │   └── koel.service
-├── .github/
-│   └── workflows/
-│       └── publish.yml
 ├── pyproject.toml
 ├── KOEL.md
 ├── KOEL_IMPL.md
@@ -55,7 +46,7 @@ koel/
 
 ## Configuration
 
-`koel/config.py` reads from environment variables (set in `docker-compose.yml` or `.env`).
+`koel/config.py` reads from environment variables (or `.env`).
 
 ```python
 from pydantic_settings import BaseSettings
@@ -406,74 +397,9 @@ def _numpy_to_wav(arr: np.ndarray, sample_rate: int) -> bytes:
 
 ---
 
-## Docker
-
-### Dockerfile
-
-```dockerfile
-FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04
-
-RUN apt-get update && apt-get install -y \
-    python3.11 python3-pip ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN useradd -m -u 1000 koel
-WORKDIR /app
-
-COPY pyproject.toml .
-RUN pip install --no-cache-dir -e ".[all]"
-
-COPY koel/ ./koel/
-
-USER koel
-
-EXPOSE 8000
-CMD ["uvicorn", "koel.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-### docker-compose.yml
-
-```yaml
-services:
-  koel:
-    image: ghcr.io/<owner>/koel:latest
-    runtime: nvidia
-    environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - KOEL_MODELS_DIR=/models
-      - KOEL_PRELOAD_MODELS=veena          # comma-separated, optional
-    volumes:
-      - /opt/koel/models:/models:ro
-    ports:
-      - "8000:8000"
-    restart: unless-stopped
-```
-
----
-
 ## systemd Unit
 
-```ini
-# systemd/koel.service
-[Unit]
-Description=Koel TTS Server
-After=docker.service network-online.target
-Requires=docker.service
-
-[Service]
-Type=simple
-WorkingDirectory=/opt/koel
-ExecStart=/usr/bin/docker compose up --remove-orphans
-ExecStop=/usr/bin/docker compose down
-Restart=on-failure
-RestartSec=10
-User=koel
-StandardOutput=journal
-StandardError=journal
-
-[Install]
-WantedBy=multi-user.target
-```
+See `systemd/koel.service`.
 
 ---
 
@@ -542,37 +468,7 @@ def pull(model_name):
 
 ## Setup Script
 
-```bash
-#!/usr/bin/env bash
-# scripts/setup.sh
-set -euo pipefail
-
-echo "==> Installing Docker..."
-apt-get update
-apt-get install -y docker.io docker-compose-v2
-
-echo "==> Installing NVIDIA Container Toolkit..."
-apt-get install -y nvidia-container-toolkit
-nvidia-ctk runtime configure --runtime=docker
-systemctl restart docker
-
-echo "==> Creating directories..."
-mkdir -p /opt/koel/models
-useradd -r -s /bin/false koel 2>/dev/null || true
-chown koel:koel /opt/koel/models
-
-echo "==> Pulling Koel image..."
-docker pull ghcr.io/<owner>/koel:latest
-
-echo "==> Installing systemd service..."
-cp systemd/koel.service /etc/systemd/system/koel.service
-cp docker/docker-compose.yml /opt/koel/docker-compose.yml
-systemctl daemon-reload
-systemctl enable koel
-systemctl start koel
-
-echo "==> Done. Run 'koel status' to verify."
-```
+See `scripts/setup.sh`.
 
 ---
 
@@ -593,50 +489,6 @@ echo "==> Done. Run 'koel status' to verify."
 ```
 
 Weights are downloaded using `huggingface-cli download <org>/<repo> --local-dir /opt/koel/models/<name>`.
-
----
-
-## CI/CD
-
-```yaml
-# .github/workflows/publish.yml
-name: Publish Docker image
-
-on:
-  push:
-    tags: ["v*"]
-
-jobs:
-  build-and-push:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/metadata-action@v5
-        id: meta
-        with:
-          images: ghcr.io/${{ github.repository }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=raw,value=latest
-
-      - uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-```
 
 ---
 
@@ -669,7 +521,7 @@ all      = ["koel[parler,veena,qwen3]"]
 koel = "cli.koel:cli"
 ```
 
-Optional dependency groups mean the Docker image can install only the backends it needs, and developers can install just what they're working on.
+Optional dependency groups let you install just the backends you're working on.
 
 ---
 
@@ -679,8 +531,6 @@ Optional dependency groups mean the Docker image can install only the backends i
 - Repo structure, `pyproject.toml`
 - FastAPI app with stub `/synthesize` and `/models` endpoints returning placeholder responses
 - Abstract `TTSBackend` base class and registry
-- Docker image builds and runs (no model loaded)
-- GitHub Actions publish workflow pushes to ghcr.io on tag
 
 ### Phase 2 — GPU Backends
 - `IndicParlerBackend` — confirm HF model API, caption passthrough
@@ -701,7 +551,7 @@ Optional dependency groups mean the Docker image can install only the backends i
 
 ## Server Operations
 
-Koel runs as a systemd service (`koel`) using uvicorn directly in a Python venv at `/opt/koel/.venv`. No Docker involved.
+Koel runs as a systemd service (`koel`) using uvicorn directly in a Python venv at `/opt/koel/.venv`.
 
 | Action | Command |
 |---|---|
@@ -726,8 +576,7 @@ The service runs as user `koel`, working directory `/opt/koel`, on port **8880**
 - **Lazy loading**: Models load on first request unless listed in `KOEL_PRELOAD_MODELS`. This keeps startup fast.
 - **No API changes for new models**: All model-specific behaviour lives in the backend class. The `options` dict is passed through opaquely.
 - **Weights never in the image**: Always host-mounted at `/models`.
-- **Non-root container**: Runs as `koel` user (UID 1000).
-- **nvidia-container-toolkit** is the only host prerequisite beyond Docker itself.
+- **Non-root service**: Runs as `koel` user (system user).
 - **Error handling**: `synthesize()` should raise a plain `RuntimeError` with a human-readable message on failure. The route handler catches this and returns HTTP 500 with the message in the response body.
 - **transformers version**: pinned to `==4.46.1`. `parler-tts` requires 4.46.1; `qwen-tts` requires 4.57.3 — these are incompatible. Qwen3-TTS is excluded from the current build until `qwen-tts` supports the same transformers version as `parler-tts`.
 - **Static cache**: Do NOT set `generation_config.cache_implementation = "static"` for indic-parler. `parler_tts` accesses `StaticCache.max_batch_size` which was renamed to `batch_size` in transformers 4.46, causing `AttributeError` on the second request. Use the default (no static cache).
@@ -780,7 +629,6 @@ pip install -e ".[all]"
 sudo apt install -y sox ffmpeg
 ```
 
-`nvidia-container-toolkit` is required for Docker GPU passthrough (production).
 For the dev venv workflow, the CUDA toolkit already present for PyTorch is sufficient.
 
 ### Flash Attention 2 Installation
