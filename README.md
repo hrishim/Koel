@@ -46,7 +46,7 @@ Koel is a local text-to-speech server that runs on consumer GPU hardware. It ser
 **Prerequisites**
 
 - Linux with Python 3.12 (Ubuntu 24.04 has it; Ubuntu 22.04 does not include it by default)
-- An NVIDIA GPU with a driver that supports CUDA 13 (`nvidia-smi` shows the CUDA version)
+- An NVIDIA GPU with a driver that supports CUDA 12.8 or newer (`nvidia-smi` shows the CUDA version)
 - `sudo apt install git python3-venv sox ffmpeg`
 
 **Install**
@@ -201,7 +201,7 @@ There is no authentication on the API. Anyone who can reach the port can use the
 |---|---|
 | OS | Ubuntu 24.04 |
 | GPU | NVIDIA RTX 3090 (24 GB VRAM) |
-| CUDA (driver) | 13.0 |
+| CUDA | 12.8 (driver supports 13.0) |
 | Python | 3.12 |
 | PyTorch | 2.10 |
 

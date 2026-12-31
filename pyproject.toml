@@ -22,11 +22,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-parler = ["transformers==4.57.3", "torch"]   # parler-tts lives in the sidecar venv (scripts/setup_parler_venv.sh)
-veena  = ["transformers==4.57.3", "torch", "snac", "bitsandbytes", "accelerate"]
-qwen   = ["qwen-tts", "transformers==4.57.3", "torch"]
+# Versions are pinned to a tested set: newer torch releases break parler-tts
+parler = ["transformers==4.57.3", "torch==2.10.0"]   # parler-tts lives in the sidecar venv (scripts/setup_parler_venv.sh)
+veena  = ["transformers==4.57.3", "torch==2.10.0", "snac", "bitsandbytes", "accelerate"]
+qwen   = ["qwen-tts==0.1.1", "transformers==4.57.3", "torch==2.10.0", "torchaudio==2.10.0"]
 chatterbox = []   # chatterbox-tts lives in the sidecar venv (scripts/setup_chatterbox_venv.sh)
-f5tts  = ["f5-tts"]
+f5tts  = ["f5-tts==1.1.17", "torch==2.10.0", "torchaudio==2.10.0"]
 all    = ["koel[parler,veena,qwen,f5tts]"]
 
 [project.scripts]
